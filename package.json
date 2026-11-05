@@ -19,6 +19,7 @@
     "styles",
     "examples",
     "LICENSE",
+    "CHANGELOG.md",
     "README.md"
   ],
   "scripts": {

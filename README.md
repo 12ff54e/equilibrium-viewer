@@ -8,10 +8,9 @@ The package is ESM, has TypeScript declarations, and has no runtime dependencies
 It works with HTMLCanvasElement and OffscreenCanvas. It needs WebGPU in a secure
 context (HTTPS or localhost). It does not contain a solver or file readers.
 
-Version 0.1.0 is prepared locally and has not been published. To install a local
-build, run `npm pack --pack-destination /path/to/output`, then install the resulting
-`.tgz` in the consuming project. The package name is
-`@12ff54e/equilibrium-viewer`.
+Install with `npm install @12ff54e/equilibrium-viewer`. To install a local build,
+run `npm pack --pack-destination /path/to/output`, then install the resulting
+`.tgz` in the consuming project.
 
 ## Use
 
