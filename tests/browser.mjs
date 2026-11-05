@@ -16,6 +16,7 @@ window.testResult=(async()=>{
     const onError=error=>errors.push(error.message);
     first=await createViewer({canvas:canvas('one'),sectionCanvas:canvas('section'),device,equilibrium:equilibrium(),onError});
     second=await createViewer({canvas:canvas('two'),device,equilibrium:equilibrium({asymmetric:false,periods:1}),onError});
+    first.resize({width:0,height:0});assert(first.render()===false,'A zero viewport skips drawing');first.resize();
     controls=mountControls(canvas('panel'),first);
     const hashes={};
     for(const style of ['surfaces','wireframe','field','volume','contour']) {
@@ -49,7 +50,7 @@ window.testResult=(async()=>{
     await second.clear();assert(pixels(canvas('two')).visible===0,'Clear must erase previous output');
     second.setEquilibrium(equilibrium());await device.queue.onSubmittedWorkDone();
     second.render();assert(pixels(canvas('two')).visible>20,'Viewer must reload after clear');
-    worker=new Worker('./worker.mjs',{type:'module'});
+    worker=new Worker('../examples/worker.mjs',{type:'module'});
     const offscreen=canvas('worker').transferControlToOffscreen();
     const result=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Worker timed out')),30000);
       worker.onmessage=event=>{clearTimeout(timer);resolve(event.data);};worker.onerror=event=>{clearTimeout(timer);reject(Error(event.message));};
@@ -59,6 +60,10 @@ window.testResult=(async()=>{
     const aborted=new AbortController();aborted.abort();
     try {await createViewer({canvas:canvas('one'),device,signal:aborted.signal});throw Error('Abort ignored');}
     catch(error){assert(error.name==='AbortError','Initialization abort must reject');}
+    const during=new AbortController();
+    const pending=createViewer({canvas:canvas('one'),device,signal:during.signal});during.abort();
+    try {await pending;throw Error('Pending abort ignored');}
+    catch(error){assert(error.name==='AbortError','Pending initialization must clean up and reject');}
     await second.destroy();second=null;assert(!errors.length,errors.join('\n'));
     // Device loss is reported and prevents new draws; destroy still completes.
     const lost=await createViewer({canvas:canvas('one'),device,onError});device.destroy();

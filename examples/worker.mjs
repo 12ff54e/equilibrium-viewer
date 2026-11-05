@@ -1,5 +1,5 @@
 import {createViewer} from '../src/index.js';
-import {equilibrium} from '../examples/equilibrium.js';
+import {equilibrium} from './equilibrium.js';
 self.onmessage=async ({data:{canvas}})=>{
   let viewer;
   try {

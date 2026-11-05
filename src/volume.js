@@ -421,4 +421,5 @@ class VolumeRenderer {
   destroy() { this.release(); }
 }
 
-export {VolumeRenderer, orbitVolumeGrid};
+// Internal shader export used by numerical refinement tests.
+export {VolumeRenderer, orbitVolumeGrid, VOLUME_RAY_SHADER, CONTOUR_RAY_SHADER};

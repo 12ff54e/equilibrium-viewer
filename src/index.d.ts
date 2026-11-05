@@ -64,7 +64,7 @@ export function accuracy(value?: number): number;
 export function accuracyScale(value?: number): number;
 export function sectionSegments(value?: number): number;
 export function surfaceGrid(data: Equilibrium, accuracy?: number, limits?: Partial<GPUSupportedLimits>): {thetaSegments: number; phiSegments: number};
-export function volumeGrid(data: Equilibrium, accuracy: number, limits: Partial<GPUSupportedLimits>, contour?: boolean): {theta: number; phi: number; size: number};
+export function volumeGrid(data: Equilibrium, accuracy?: number, limits?: Partial<GPUSupportedLimits>, contour?: boolean): {theta: number; phi: number; size: number};
 export function cameraSettings(value?: Partial<CameraSettings>): CameraSettings;
 export function surfaceSettings(value?: Partial<SurfaceSettings>): SurfaceSettings;
 export function surfaceColor(rank: number, count: number): number[];
@@ -84,7 +84,7 @@ export interface SectionLayout {
 }
 export function fieldSectionLayout(data: Equilibrium, quantity?: Quantity, reverse?: boolean, contours?: boolean, accuracy?: number): SectionLayout;
 export function sectionLineMode(value?: SectionLines, contours?: boolean): SectionLines;
-export function sectionSurfaceSources(data: {surfaces: Surface[]}): number[];
+export function sectionSurfaceSources(data: {surfaces: Surface[]}, count?: number): number[];
 
 /** Low-level renderers for applications with their own scheduling and controls. */
 export class SectionGeometry {
@@ -103,7 +103,7 @@ export interface SectionView {
 export class SectionRenderer {
   static create(canvas: Canvas, device: GPUDevice, geometry?: SectionGeometry): Promise<SectionRenderer>;
   readonly device: GPUDevice; readonly geometry: SectionGeometry;
-  draw(view: SectionView): void;
+  draw(view: SectionView): boolean | undefined;
   destroy(): void;
 }
 export interface RenderState {
@@ -121,7 +121,7 @@ export class EquilibriumRenderer {
   constructor(canvas: Canvas, device: GPUDevice, ownsDevice?: boolean);
   readonly device: GPUDevice; readonly canvas: Canvas;
   initialize(): Promise<void>;
-  draw(state: RenderState): boolean;
+  draw(state: RenderState): boolean | undefined;
   destroy(): void;
 }
 export class VolumeRenderer {

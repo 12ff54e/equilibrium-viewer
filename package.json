@@ -17,6 +17,7 @@
   "files": [
     "src",
     "styles",
+    "examples",
     "LICENSE",
     "README.md"
   ],

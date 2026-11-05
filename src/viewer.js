@@ -58,7 +58,7 @@ export async function createViewer({canvas, sectionCanvas, device, equilibrium, 
     if (sectionRenderer) sectionRenderer.draw({fourier: data, phi: state.section.phi, layout: field,
       colored: state.section.colored, lines: state.section.lines, gpu: data.gpu?.values,
       viewport: dimensions(sectionCanvas, sectionViewport), palette: [[.09,.49,.55], [.12,.15,.18]]});
-    return drawn;
+    return Boolean(drawn);
   }
   const api = {
     device: renderer.device,

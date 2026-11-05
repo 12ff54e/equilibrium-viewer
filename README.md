@@ -33,7 +33,7 @@ canvas. They manage pointer rotation, wheel zoom, animation, and resize events.
 Without controls, call `viewer.render()` after a canvas changes size. Supply
 `viewport: {width, height, dpr}` for an OffscreenCanvas; use `viewer.resize()` when
 it changes. A worker can import the main entry without DOM globals. See
-[examples/index.html](examples/index.html) and [tests/worker.mjs](tests/worker.mjs).
+[examples/index.html](examples/index.html) and [examples/worker.mjs](examples/worker.mjs).
 
 `setView()` merges partial camera, surface and section settings. Section `phi`,
 orbit `yaw` and `pitch` use radians. Camera `angle` and `sectionOffset`, and surface
