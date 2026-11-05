@@ -1,0 +1,9 @@
+.eqv-controls { color: inherit; font: inherit; display: grid; gap: 1rem; }
+.eqv-controls fieldset { border: 1px solid #8886; border-radius: .4rem; padding: .8rem; min-width: 0; }
+.eqv-controls legend { font-weight: 600; padding: 0 .3rem; }
+.eqv-controls label { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(5rem, 1fr) 3rem; align-items: center; gap: .6rem; margin: .4rem 0; }
+.eqv-controls input, .eqv-controls select, .eqv-controls button { font: inherit; min-width: 0; }
+.eqv-controls input[type=range] { width: 100%; }
+.eqv-controls button { padding: .35rem .7rem; margin: .3rem .4rem 0 0; cursor: pointer; }
+.eqv-controls output { font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 420px) { .eqv-controls label { grid-template-columns: 1fr 1fr 2.5rem; gap: .3rem; } }

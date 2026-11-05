@@ -1,0 +1,36 @@
+{
+  "name": "@12ff54e/equilibrium-viewer",
+  "version": "0.1.0",
+  "description": "WebGPU equilibrium surfaces, magnetic fields and volume views",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./controls": {
+      "types": "./src/controls.d.ts",
+      "import": "./src/controls.js"
+    },
+    "./style.css": "./styles/viewer.css"
+  },
+  "files": [
+    "src",
+    "styles",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:types": "tsc -p tests/tsconfig.json",
+    "test:package": "node tests/package.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/12ff54e/equilibrium-viewer.git"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
