@@ -25,6 +25,13 @@ window.testResult=(async()=>{
       assert(!errors.length,errors.join('\n'));assert(result.visible>20,'Empty '+style+' view');hashes[style]=result.hash;
     }
     assert(new Set(Object.values(hashes)).size===5,'View styles must change the image');
+    first.setView({surfaceView:{style:'surfaces'}});
+    const mesh=canvas('panel').querySelector('[data-view-setting="surfaceView.showMesh"]');
+    mesh.click();
+    assert(first.getView().surfaceView.showMesh && pixels(canvas('one')).hash!==hashes.surfaces,
+      'The mesh toggle must change the shaded view');
+    mesh.click();
+    assert(pixels(canvas('one')).hash===hashes.surfaces,'Disabling the mesh restores the original shading');
     first.setView({surfaceView:{style:'field'},section:{enabled:true,phi:.7},camera:{mode:'axis'}});
     await device.queue.onSubmittedWorkDone();first.render();assert(pixels(canvas('section')).visible>20,'Empty section');
     const quantity=canvas('panel').querySelector('[data-view-setting="surfaceView.quantity"]');

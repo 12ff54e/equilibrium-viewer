@@ -53,6 +53,19 @@ assert.deepEqual([boundary.surfaces[0].start,boundary.surfaces[0].end,boundary.s
 
 // Shuffled and sparse radial samples still select nested, distinct surfaces,
 // including the LCFS. The magnetic axis is never treated as a surface mesh.
+const caps = layout(fourier, {count: 3, showMesh: true, outerEnd: 450, outerFade: 360});
+assert.equal(caps.settings.showMesh, true);
+assert.deepEqual(caps.surfaces.map(s => [s.source, s.innerSource, s.startFace]),
+  [[1, -1, true], [3, 1, true], [4, 3, true]]);
+assert.equal(layout(fourier, {count: 3, outerEnd: 450, outerFade: 450}).surfaces.at(-1).startFace, false);
+const collapsed = layout(fourier, {innerStep: 0});
+assert.deepEqual(collapsed.surfaces.map(s => s.startFace), [false, false, false, true]);
+assert.equal(collapsed.surfaces.at(-1).innerSource, -1);
+const focus = layout(fourier, {count: 3, focus: 3});
+assert.deepEqual(focus.surfaces[1].color, caps.surfaces[1].color);
+assert.notDeepEqual(focus.surfaces[2].color, caps.surfaces[2].color);
+assert.deepEqual(layout(fourier, {count: 3, focus: 2}).surfaces, layout(fourier, {count: 3}).surfaces);
+
 const shuffled = {ns: 65, surfaces: [64, 0, 32, 1, 16, 48].map(index => ({index}))};
 const fullGrid = {ns: 65, surfaces: Array.from({length: 65}, (_, index) => ({index}))};
 for (const fixture of [shuffled, fullGrid]) for (const count of [1, 2, 3, 4, 5, 9, 32]) {

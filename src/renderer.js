@@ -263,7 +263,8 @@ class EquilibriumRenderer {
     const meshLayout = device.createBindGroupLayout({entries: [
       ...[0, 1].map(binding => ({binding, visibility: GPUShaderStage.VERTEX, buffer: {type: 'read-only-storage'}})),
       {binding: 2, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {type: 'uniform'}},
-      ...[3, 4].map(binding => ({binding, visibility: GPUShaderStage.FRAGMENT, buffer: {type: 'read-only-storage'}}))
+      {binding: 3, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {type: 'read-only-storage'}},
+      {binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: {type: 'read-only-storage'}}
     ]});
     const material = device.createShaderModule({code: ORBIT_MESH_SHADER, label: 'cuMES polished flux surfaces'});
     const meshPipeline = {layout: device.createPipelineLayout({bindGroupLayouts: [cameraLayout, meshLayout]}),
@@ -271,6 +272,12 @@ class EquilibriumRenderer {
       multisample: {count: 4}};
     this.opaquePipeline = await device.createRenderPipelineAsync({...meshPipeline, label: 'cuMES opaque flux surfaces',
       fragment: {module: material, entryPoint: 'fragment_opaque', targets: [{format: this.format}]},
+      depthStencil: {format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less'}});
+    this.endPipeline = await device.createRenderPipelineAsync({
+      label: 'cuMES exposed tube ends', layout: meshPipeline.layout,
+      vertex: {module: material, entryPoint: 'end_vertex'},
+      fragment: {module: material, entryPoint: 'end_fragment', targets: [{format: this.format}]},
+      primitive: {topology: 'triangle-strip'}, multisample: {count: 4},
       depthStencil: {format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less'}});
     const peelLayout = device.createBindGroupLayout({entries: [0, 1, 2].map(binding =>
       ({binding, visibility: GPUShaderStage.FRAGMENT,
@@ -416,11 +423,13 @@ class EquilibriumRenderer {
     this.surfaceLayout = orbitSurfaceLayout(this.fourier, settings);
     const data = new Float32Array(12 * this.fourier.surfaces.length), radians = Math.PI / 180;
     const field = this.surfaceLayout.field;
-    for (const surface of this.surfaceLayout.surfaces) data.set([...surface.color, 1,
+    // Consecutive visible surfaces can skip radial samples in the nested viewer.
+    for (const surface of this.surfaceLayout.surfaces) data.set([...surface.color, surface.innerSource ?? -1,
       surface.start * radians, surface.end * radians, surface.fade * radians, Number(surface.outer),
       field ? orbitFieldInfo(field.quantity).index : -1, field?.range[0] || 0, field?.range[1] || 0,
       Number(this.surfaceLayout.settings.fieldReverse) | (Number(this.surfaceLayout.settings.fieldContours) << 1) |
-      (Number(this.surfaceLayout.settings.fieldAccuracy === 3) << 2)], 12 * surface.source);
+      (Number(this.surfaceLayout.settings.fieldAccuracy === 3) << 2) |
+      (Number(this.surfaceLayout.settings.showMesh) << 3)], 12 * surface.source);
     this.device.queue.writeBuffer(this.materials, 0, data);
     this.materialKey = key;
   }
@@ -594,6 +603,14 @@ class EquilibriumRenderer {
       pass.setPipeline(this.opaquePipeline); pass.setBindGroup(1, this.meshGroup);
       pass.setIndexBuffer(this.triangles, 'uint32');
       for (const surface of this.surfaceLayout.surfaces) pass.drawIndexed(this.triangleCount, 1, 0, 0, surface.source);
+      if (this.surfaceLayout.settings.style === 'surfaces') {
+        pass.setPipeline(this.endPipeline);
+        for (const surface of this.surfaceLayout.surfaces) {
+          // Close only the start. The trailing fade remains transparent.
+          if (surface.startFace)
+            pass.draw(2 * (2 * this.mesh.thetaSegments + 1), 1, 0, surface.source);
+        }
+      }
     }
     pass.setPipeline(shaded || volume ? this.solidLinePipeline : this.pipeline);
     for (const layer of this.layers) if (layer.count && (layer !== this.coils || state.showCoils) &&

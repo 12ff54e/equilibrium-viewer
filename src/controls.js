@@ -42,7 +42,8 @@ export function mountControls(container, viewer) {
     ['contrast','Fog contrast',.25,4,.05], ['contourLevel','Isosurface fraction',0,1,.01],
     ['contourAccuracy','Isosurface detail',1,3,1]]) field(surface,label,'surfaceView.'+key,range(min,max,step));
   field(surface,'Fog color','surfaceView.volumeColor',[['field','Field colors'],['none','Neutral']]);
-  for (const [key,label] of [['fieldReverse','Reverse field colors'],['fieldContours','Field contour lines'],
+  for (const [key,label] of [['showMesh','Show surface mesh'],
+    ['fieldReverse','Reverse field colors'],['fieldContours','Field contour lines'],
     ['volumeReverse','Reverse fog colors'],['contourReverse','Reverse isosurface colors']])
     field(surface,label,'surfaceView.'+key,{type:'checkbox'});
   field(camera,'Camera mode','camera.mode',[['orbit','Orbit'],['axis','Magnetic axis']]);

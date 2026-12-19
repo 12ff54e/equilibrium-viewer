@@ -401,7 +401,7 @@ fn fit_bounds(@builtin(local_invocation_index) lane:u32) {
 `;
 
 const ORBIT_MESH_SHADER = ORBIT_CAMERA_SHADER + ORBIT_MESH_PARAMETERS + `
-struct Material { color: vec4f, angles: vec4f, field: vec4f }
+struct Material { color: vec3f, inner: f32, angles: vec4f, field: vec4f }
 @group(1) @binding(0) var<storage, read> points: array<vec4f>;
 @group(1) @binding(1) var<storage, read> normals: array<vec4f>;
 @group(1) @binding(2) var<uniform> mesh: Mesh;
@@ -425,6 +425,81 @@ struct Vertex {
   let angles = 6.283185307179586 * vec2f(f32(vertex % row) / f32(mesh.theta_segments),
                                         f32(vertex / row) / f32(mesh.phi_segments));
   return Vertex(project(point), view_position(point), rotate(normal), angles, surface);
+}
+// Match the clipping plane on the existing triangles, including their diagonals.
+// No assumption about the spacing of the visible radial samples is needed.
+fn cut_point(source: u32, column: u32, q: f32) -> vec3f {
+  let row = mesh.theta_segments + 1u;
+  let p = min(u32(q), mesh.phi_segments - 1u);
+  let a = source * mesh.vertices + row * p + column / 2u;
+  return mix(points[a + column % 2u].xyz, points[a + row].xyz, q - f32(p));
+}
+struct EndVertex {
+  @builtin(position) position: vec4f,
+  @location(0) @interpolate(perspective, sample) fraction: f32,
+  @location(1) @interpolate(flat) surface: u32,
+  @location(2) @interpolate(flat) facing: f32,
+  @location(3) @interpolate(perspective, sample) poloidal: f32
+}
+@vertex fn end_vertex(@builtin(vertex_index) vertex: u32,
+                      @builtin(instance_index) surface: u32) -> EndVertex {
+  let material = materials[surface];
+  let phi = material.angles.x;
+  let q = fract(phi / 6.283185307179586) * f32(mesh.phi_segments);
+  let column = vertex / 2u;
+  let outer_edge = (vertex & 1u) == 1u;
+  var point: vec3f;
+  if (outer_edge) {
+    point = cut_point(surface, column, q);
+  } else if (material.inner >= 0.0) {
+    point = cut_point(u32(material.inner), column, q);
+  } else {
+    // The core closes to an interior point on this section, not a fitted magnetic axis.
+    point = 0.5 * (cut_point(surface, 0u, q) + cut_point(surface, mesh.theta_segments, q));
+  }
+  let normal = rotate(vec3f(sin(phi), -cos(phi), 0.0));
+  // Match the side's poloidal coordinate even when a cut crosses a triangle
+  // diagonal. Weight it by radius on a disk so every spoke meets at the center.
+  let theta = (f32(column / 2u) + f32(column % 2u) * (1.0 - fract(q))) / f32(mesh.theta_segments);
+  let fraction = select(0.0, 1.0, outer_edge);
+  let weighted = theta * select(fraction, 1.0, material.inner >= 0.0);
+  return EndVertex(project(point), fraction, surface, abs(normal.z), weighted);
+}
+@fragment fn end_fragment(v: EndVertex) -> @location(0) vec4f {
+  let material = materials[v.surface];
+  let t = clamp(v.fraction, 0.0, 1.0);
+  let rate = max(length(vec2f(dpdx(t), dpdy(t))) * camera.viewport.w, 0.00001);
+  let lip = 1.0 - smoothstep(0.1, 1.4, (1.0 - t) / rate);
+  let joint = select(0.0, 1.0 - smoothstep(0.0, 1.5, t / rate), material.inner >= 0.0);
+  let face = material.color * (0.72 + 0.15 * v.facing + 0.13 * t - 0.23 * joint) + 0.045;
+  let rim = mix(material.color, vec3f(1.0), 0.72);
+  let annulus = material.inner >= 0.0;
+  let theta = v.poloidal / select(max(v.fraction, 0.00001), 1.0, annulus);
+  let rings = select(3.0, 2.0, annulus);
+  let lines = grid_lines(vec2f(theta * POLOIDAL_LINES, t * rings));
+  let spokes = lines.x * select(smoothstep(0.5, 2.0, t / rate), 1.0, annulus);
+  let circles = select(0.0, lines.y, min(t, 1.0 - t) * rings > 0.5);
+  let gain = grid_gain(material, max(spokes, circles));
+  return vec4f(mix(face * gain, rim, 0.88 * lip), 1.0);
+}
+const POLOIDAL_LINES = 14.0;
+// Use the same pixel width on the cut and curved surfaces. Suppress lines
+// where the projected grid collapses, particularly near the disk center.
+fn grid_lines(uv: vec2f) -> vec2f {
+  let dx = dpdx(uv); let dy = dpdy(uv);
+  let scale = max(sqrt(dx * dx + dy * dy), vec2f(0.00001));
+  let d = abs(fract(uv + 0.5) - 0.5) / scale;
+  let half_width = vec2f(0.48 * camera.viewport.w);
+  let lines = (vec2f(1.0) - smoothstep(half_width - 0.5, half_width + 0.5, d)) *
+              (vec2f(1.0) - smoothstep(vec2f(0.18), vec2f(0.50), scale));
+  return lines;
+}
+fn grid_gain(material: Material, coverage: f32) -> f32 {
+  return select(1.0, 1.0 - 0.35 * coverage, (u32(material.field.w) & 8u) != 0u);
+}
+fn mesh_gain(vertex: Vertex) -> f32 {
+  let lines = grid_lines(vertex.angles * vec2f(POLOIDAL_LINES, 72.0) / 6.283185307179586);
+  return grid_gain(materials[vertex.surface], max(lines.x, lines.y));
 }
 fn opacity(vertex: Vertex) -> f32 {
   let angles = materials[vertex.surface].angles;
@@ -463,7 +538,8 @@ fn polished_color(vertex: Vertex) -> vec3f {
 ` + ORBIT_FIELD_SHADER + `
 @fragment fn fragment_opaque(vertex: Vertex) -> @location(0) vec4f {
   let field = materials[vertex.surface].field;
-  // field.w holds reverse (bit 0), contour (bit 1), and Fine sampling (bit 2).
+  let gain = mesh_gain(vertex);
+  // field.w holds reverse, contours, Fine sampling and mesh in bits 0 through 3.
   let flags = u32(field.w);
   var scalar = 0.0;
   if (field.x >= 0.0) { scalar = field_scalar(display_field(vertex.surface, vertex.angles, (flags & 4u) != 0u), field.x); }
@@ -475,7 +551,7 @@ fn polished_color(vertex: Vertex) -> vec3f {
     let color = field_color(scalar, field.yz, (flags & 1u) != 0u);
     return vec4f(field_contours(color, scalar, field.yz, gradient, camera.viewport.w, (flags & 2u) != 0u), 1.0);
   }
-  return vec4f(polished_color(vertex), 1.0);
+  return vec4f(polished_color(vertex) * gain, 1.0);
 }
 fn behind_front_layers(vertex: Vertex, sample: u32) -> bool {
   let pixel = vec2i(vertex.position.xy);
@@ -486,20 +562,22 @@ fn behind_front_layers(vertex: Vertex, sample: u32) -> bool {
 }
 struct Peel { @location(0) color: vec4f, @builtin(frag_depth) depth: f32 }
 @fragment fn fragment_peel(vertex: Vertex, @builtin(sample_index) sample: u32) -> Peel {
+  let gain = mesh_gain(vertex);
   let alpha = opacity(vertex);
   if (alpha <= 0.0 || alpha >= 1.0 || !behind_front_layers(vertex, sample)) { discard; }
   // Store exactly the value compared on the next pass. Fixed-function depth
   // interpolation can round differently and otherwise peel a face twice.
-  return Peel(vec4f(polished_color(vertex) * alpha, alpha), vertex.position.z);
+  return Peel(vec4f(polished_color(vertex) * gain * alpha, alpha), vertex.position.z);
 }
 struct Transparent { @location(0) accumulation: vec4f, @location(1) revealage: vec4f }
 @fragment fn fragment_tail(vertex: Vertex, @builtin(sample_index) sample: u32) -> Transparent {
+  let gain = mesh_gain(vertex);
   let alpha = opacity(vertex);
   if (alpha <= 0.0 || alpha >= 1.0 || !behind_front_layers(vertex, sample)) { discard; }
   // Retain any deeper folds after the exact front layers. Their approximation
   // is attenuated by the front transmittance, including at the opaque/fade join.
   let weight = clamp(pow(alpha + 0.01, 3.0) * 8.0 + 0.01, 0.01, 8.0);
-  return Transparent(vec4f(polished_color(vertex) * alpha, alpha) * weight, vec4f(0.0, 0.0, 0.0, alpha));
+  return Transparent(vec4f(polished_color(vertex) * gain * alpha, alpha) * weight, vec4f(0.0, 0.0, 0.0, alpha));
 }
 `;
 

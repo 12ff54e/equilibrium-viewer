@@ -18,6 +18,9 @@ export interface CameraSettings {
 }
 export interface SurfaceSettings {
   style: 'surfaces' | 'wireframe' | 'field' | 'volume' | 'contour';
+  showMesh: boolean;
+  /** Source surface to highlight, or -1 for all surfaces. */
+  focus: number;
   count: number; quantity: Quantity; surface: number; density: number; contrast: number;
   volumeColor: 'field' | 'none'; volumeReverse: boolean;
   contourLevel: number; contourReverse: boolean; contourAccuracy: number;
@@ -74,7 +77,7 @@ export function axisFrame(data: Equilibrium, camera?: Partial<CameraSettings>, s
 export function cameraFrame(state: {fourier: Equilibrium; camera?: Partial<CameraSettings>; fieldSection?: {phi: number}; inset?: boolean}): AxisFrame | null;
 export interface SurfaceLayout {
   settings: SurfaceSettings; available: number; field?: {quantity: Quantity; range: Range} | null;
-  surfaces: {source: number; index: number; outer: boolean; color: number[]; start: number; end: number; fade: number}[];
+  surfaces: {source: number; index: number; outer: boolean; color: number[]; start: number; end: number; fade: number; startFace?: boolean; innerSource?: number}[];
 }
 export function surfaceLayout(data: Equilibrium | null, settings?: Partial<SurfaceSettings>): SurfaceLayout;
 export function fieldData(data: Equilibrium): {ntheta: number; nzeta: number; points: number; ranges: NonNullable<Equilibrium['resident']>['ranges']} | null;

@@ -42,6 +42,12 @@ radius. `contourLevel` is a fraction of the sampled quantity's displayed range.
 Quantities are `bmag`, `gradb`, and `gradlnb`; the last is derived as `gradb / bmag`.
 A zero or unrepresentable field strength disables its logarithmic view.
 
+In `surfaces` mode, each cut starts with a solid face that extends to the
+preceding visible surface. The innermost face closes to a disk. A fading outer
+surface keeps its starting face. Set `surfaceView.showMesh` to draw a grid on
+the surfaces and their ends. Set `surfaceView.focus` to a source array index
+to highlight that surface, or use `-1` to show all colors at full strength.
+
 `setPalette()` takes four six-digit hex colors for surface, section, coil and
 auxiliary line colors. `setCoils()` takes arrays of XYZ polylines in metres; repeat
 the first point to close a coil. `subscribe()` reports view changes and returns an

@@ -13,7 +13,7 @@ const ORBIT_FIELD_QUANTITIES = Object.freeze({
 function orbitFieldQuantity(value) { return Object.hasOwn(ORBIT_FIELD_QUANTITIES,value)?value:'bmag'; }
 function orbitFieldInfo(value) { return ORBIT_FIELD_QUANTITIES[orbitFieldQuantity(value)]; }
 
-const ORBIT_SURFACE_DEFAULTS = Object.freeze({style: 'surfaces', count: 4, quantity: 'bmag', surface: 1, density: 2, contrast: 1.5, volumeColor: 'field',
+const ORBIT_SURFACE_DEFAULTS = Object.freeze({style: 'surfaces', showMesh: false, focus: -1, count: 4, quantity: 'bmag', surface: 1, density: 2, contrast: 1.5, volumeColor: 'field',
   volumeReverse: true, contourLevel: .5, contourReverse: false, contourAccuracy: 2, fieldReverse: false, fieldContours: false, fieldAccuracy: 2,
   innerStart: 0, innerStep: 45, outerFade: 270, outerEnd: 360});
 
@@ -100,6 +100,8 @@ function orbitSurfaceSettings(value = {}) {
   const settings = {...ORBIT_SURFACE_DEFAULTS};
   for (const key of Object.keys(settings)) if (Number.isFinite(value?.[key])) settings[key] = value[key];
   settings.style = ['wireframe', 'field', 'volume', 'contour'].includes(value?.style) ? value.style : 'surfaces';
+  settings.showMesh = value?.showMesh === true;
+  settings.focus = Number.isInteger(value?.focus) && value.focus >= 0 ? value.focus : -1;
   settings.quantity = orbitFieldQuantity(value?.quantity);
   settings.volumeColor = value?.volumeColor === 'none' ? 'none' : 'field';
   settings.volumeReverse = typeof value?.volumeReverse === 'boolean' ? value.volumeReverse : true;
@@ -149,13 +151,24 @@ function orbitSurfaceLayout(fourier, value) {
   const outerStart = settings.innerStart + Math.max(0, count - 1) * settings.innerStep;
   settings.outerEnd = Math.max(outerStart, Math.min(outerStart + 360, settings.outerEnd));
   settings.outerFade = Math.max(outerStart, Math.min(settings.outerEnd, settings.outerFade));
+  let innerSource = -1;
   const surfaces = Array.from({length: count}, (_, rank) => {
     const surface = available[count === 1 ? available.length - 1 : Math.round(rank * (available.length - 1) / (count - 1))];
     const outer = rank === count - 1;
     const start = settings.innerStart + rank * settings.innerStep, end = outer ? settings.outerEnd : start + span;
-    return {source: surface.source, index: surface.index, outer, color: orbitSurfaceColor(rank, count),
-      start, end, fade: outer ? settings.outerFade : end};
+    const fade = outer ? settings.outerFade : end;
+    // A full turn with a fading tail still has an exposed starting face.
+    // A zero-length strip supplies neither a face nor the next face's inner edge.
+    const startFace = end > start && (end < start + 360 || fade < end);
+    const layer = {source: surface.source, index: surface.index, outer, color: orbitSurfaceColor(rank, count),
+      start, end, fade, startFace, innerSource};
+    if (end > start) innerSource = surface.source;
+    return layer;
   });
+  if (settings.style === 'surfaces' && surfaces.some(s => s.source === settings.focus)) {
+    for (const layer of surfaces) if (layer.source !== settings.focus)
+      layer.color = layer.color.map((v, i) => .23 * v + [.15, .18, .17][i]);
+  }
   return {settings, surfaces, available: available.length};
 }
 
